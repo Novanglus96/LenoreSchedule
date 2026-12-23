@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { createHtmlPlugin } from "vite-plugin-html";
 import vueDevTools from "vite-plugin-vue-devtools";
 import { fileURLToPath, URL } from "node:url";
 import eslint from "vite-plugin-eslint";
@@ -12,13 +11,6 @@ export default defineConfig({
   plugins: [
     vue(),
     vueDevTools(),
-    createHtmlPlugin({
-      inject: {
-        data: {
-          title: "LenoreSchedule",
-        },
-      },
-    }),
     eslint(),
   ],
   server: {
