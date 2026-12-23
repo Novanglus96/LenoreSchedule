@@ -4,7 +4,7 @@
       <div class="mr-4">
         <h1 class="text-h5 font-weight-bold">Weekly Schedule</h1>
         <div v-if="schedule" class="text-subtitle-2 text-medium-emphasis">
-          Pay Period: {{ selectedYear }} #{{ activePage + 1 }}
+          Pay Period: {{ selectedYear }} #{{ payPeriodNumber }}
         </div>
       </div>
       <v-select
@@ -120,6 +120,7 @@
           :is-staff="isStaff"
           @click-day="openCreateOverride"
           @click-entry="openEditOverride"
+          @confirm-week="confirmWeek"
         />
         <v-alert
           v-if="!schedule.divisions.length"
@@ -142,6 +143,7 @@
         <CalendarEntryForm
           ref="overrideFormRef"
           :model-value="overrideDialog.item"
+          :defaults="overrideDialog.defaults"
           @submit="onOverrideSubmit"
         />
       </v-card-text>
@@ -199,6 +201,12 @@ const weeksErrorStatus = computed(() => weeksErrorObj.value?.response?.status);
 
 const today = new Date().toISOString().slice(0, 10);
 
+const payPeriodNumber = computed(() => {
+  const label = weeks.value?.find((w) => w.page === activePage.value)?.label ?? "";
+  const first = label.split(".")[0];
+  return isNaN(Number(first)) ? activePage.value + 1 : Number(first);
+});
+
 const currentWeekPage = computed(() => {
   const match = weeks.value?.find((w) => w.week_start <= today && today <= w.week_end);
   return match?.page ?? null;
@@ -239,7 +247,12 @@ const {
 const { downloadPdf } = useSchedulePdf();
 
 // ── Override dialog ───────────────────────────────────────
-const { createMutation, updateMutation, deleteMutation } = useCalendarEntries();
+const {
+  createMutation,
+  updateMutation,
+  deleteMutation,
+  confirmWeekMutation,
+} = useCalendarEntries();
 
 const overrideFormRef = ref(null);
 const overrideDialog = ref({
@@ -249,14 +262,36 @@ const overrideDialog = ref({
   employeeName: "",
   date: null,
   item: null,
+  defaults: null,
 });
 
-function employeeName(employeeId) {
+function findEmployee(employeeId) {
   for (const div of schedule.value?.divisions ?? []) {
-    const emp = div.employees.find((e) => e.employee_id === employeeId);
-    if (emp) return `${emp.first_name} ${emp.last_name}`;
+    for (const grp of div.groups) {
+      const emp = grp.employees.find((e) => e.employee_id === employeeId);
+      if (emp) return emp;
+    }
   }
-  return "";
+  return null;
+}
+
+function employeeName(employeeId) {
+  const emp = findEmployee(employeeId);
+  return emp ? `${emp.first_name} ${emp.last_name}` : "";
+}
+
+// Defaults for a new override: the employee's template block for that day
+// (first block if the day is split) and their default location.
+function overrideDefaults(employeeId, date) {
+  const emp = findEmployee(employeeId);
+  if (!emp) return null;
+  const tmpl = emp.days.find((d) => d.date === date)?.template_entries?.[0];
+  return {
+    start_time: tmpl?.start_time ?? "",
+    end_time: tmpl?.end_time ?? "",
+    break_minutes: tmpl?.break_minutes ?? 0,
+    location_id: tmpl?.location?.id ?? emp.default_location_id ?? null,
+  };
 }
 
 function fmtDate(isoDate) {
@@ -271,19 +306,23 @@ function openCreateOverride({ employeeId, date }) {
     employeeId,
     date,
     item: null,
+    defaults: overrideDefaults(employeeId, date),
   };
 }
 
 function openEditOverride({ calendarEntryId, employeeId, date }) {
   // Find the existing entry data from the schedule to pre-fill the form
   let item = null;
-  for (const div of schedule.value?.divisions ?? []) {
-    const emp = div.employees.find((e) => e.employee_id === employeeId);
-    if (emp) {
-      const day = emp.days.find((d) => d.date === date);
-      if (day) {
-        const entry = day.entries.find((e) => e.calendar_entry_id === calendarEntryId);
-        if (entry) item = { ...entry, id: calendarEntryId };
+  outer: for (const div of schedule.value?.divisions ?? []) {
+    for (const grp of div.groups) {
+      const emp = grp.employees.find((e) => e.employee_id === employeeId);
+      if (emp) {
+        const day = emp.days.find((d) => d.date === date);
+        if (day) {
+          const entry = day.entries.find((e) => e.calendar_entry_id === calendarEntryId);
+          if (entry) item = { ...entry, id: calendarEntryId };
+        }
+        break outer;
       }
     }
   }
@@ -297,7 +336,14 @@ function openEditOverride({ calendarEntryId, employeeId, date }) {
 }
 
 function closeOverrideDialog() {
-  overrideDialog.value = { open: false, title: "", employeeId: null, date: null, item: null };
+  overrideDialog.value = {
+    open: false,
+    title: "",
+    employeeId: null,
+    date: null,
+    item: null,
+    defaults: null,
+  };
 }
 
 function onOverrideSubmit(values) {
@@ -319,5 +365,14 @@ function deleteOverride() {
   const { item } = overrideDialog.value;
   if (!item) return;
   deleteMutation.mutate(item.id, { onSuccess: closeOverrideDialog });
+}
+
+function confirmWeek({ employeeId }) {
+  if (!schedule.value) return;
+  confirmWeekMutation.mutate({
+    employee_id: employeeId,
+    week_start: schedule.value.week_start,
+    week_end: schedule.value.week_end,
+  });
 }
 </script>

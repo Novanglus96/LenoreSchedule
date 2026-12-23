@@ -9,6 +9,7 @@
       <v-tab value="employees">Employees</v-tab>
       <v-tab value="payroll">Payroll</v-tab>
       <v-tab value="holidays">Holidays</v-tab>
+      <v-tab value="entry_types">Entry Types</v-tab>
       <v-tab value="templates">Schedule Templates</v-tab>
     </v-tabs>
     <v-divider class="mb-4" />
@@ -33,11 +34,17 @@
         <EntityPanel
           title="Divisions"
           :items="divisions || []"
-          :loading="divisionsLoading"
-          :headers="[{ key: 'id', label: 'ID' }, { key: 'division_name', label: 'Name' }]"
+          :loading="divisionsLoading || reorderDivisions.isPending.value"
+          reorderable
+          :headers="[
+            { key: 'sort_order', label: 'Sort' },
+            { key: 'id', label: 'ID' },
+            { key: 'division_name', label: 'Name' },
+          ]"
           @new="openCreate('divisions')"
           @edit="openEdit('divisions', $event)"
           @delete="confirmDelete('divisions', $event)"
+          @reorder="reorderDivisions.mutate($event)"
         />
       </v-tabs-window-item>
 
@@ -56,9 +63,17 @@
 
       <!-- ── EMPLOYEES ──────────────────────────────────── -->
       <v-tabs-window-item value="employees">
+        <v-switch
+          v-model="showInactive"
+          label="Show inactive employees"
+          color="primary"
+          density="compact"
+          hide-details
+          class="mb-2"
+        />
         <EntityPanel
           title="Employees"
-          :items="employees || []"
+          :items="visibleEmployees"
           :loading="employeesLoading"
           :headers="[
             { key: 'id', label: 'ID' },
@@ -67,6 +82,9 @@
             { key: '_group', label: 'Group' },
             { key: '_location', label: 'Location' },
             { key: 'start_date', label: 'Start' },
+            { key: 'end_date', label: 'End' },
+            { key: '_birthday', label: 'Birthday' },
+            { key: '_status', label: 'Status' },
           ]"
           :cell-formatter="employeeCellFormatter"
           @new="openCreate('employees')"
@@ -114,11 +132,48 @@
         />
       </v-tabs-window-item>
 
+      <!-- ── ENTRY TYPES ───────────────────────────────── -->
+      <v-tabs-window-item value="entry_types">
+        <EntityPanel
+          title="Entry Types"
+          :items="entryTypes || []"
+          :loading="entryTypesLoading"
+          :headers="[
+            { key: 'id', label: 'ID' },
+            { key: 'name', label: 'Name' },
+            { key: 'code', label: 'Code' },
+          ]"
+          @new="openCreate('entry_types')"
+          @edit="openEdit('entry_types', $event)"
+          @delete="confirmDelete('entry_types', $event)"
+        />
+      </v-tabs-window-item>
+
       <!-- ── SCHEDULE TEMPLATES ─────────────────────────── -->
       <v-tabs-window-item value="templates">
+        <div class="d-flex align-center gap-3 mb-3">
+          <v-select
+            v-model="templateEmployeeFilter"
+            :items="employeeSelectItems"
+            item-title="label"
+            item-value="id"
+            label="Filter by Employee"
+            density="compact"
+            clearable
+            hide-details
+            style="max-width: 260px"
+          />
+          <v-switch
+            v-model="showInactive"
+            label="Include inactive employees"
+            color="primary"
+            density="compact"
+            hide-details
+          />
+        </div>
         <EntityPanel
           title="Schedule Templates"
-          :items="templates || []"
+          :items="filteredTemplates"
           :loading="templatesLoading"
           :headers="[
             { key: 'id', label: 'ID' },
@@ -142,7 +197,7 @@
       :open="dialog.open"
       :title="dialog.title"
       :saving="isSaving"
-      :max-width="dialog.entity === 'employees' || dialog.entity === 'templates' ? 680 : 560"
+      :max-width="dialog.entity === 'employees' || dialog.entity === 'templates' ? 680 : 520"
       @cancel="closeDialog"
       @save="triggerFormSubmit"
     >
@@ -154,12 +209,10 @@
         field-key="group_name"
         @submit="onFormSubmit"
       />
-      <SimpleNameForm
+      <DivisionForm
         v-else-if="dialog.entity === 'divisions'"
         ref="formRef"
         :model-value="dialog.item"
-        field-label="Division Name"
-        field-key="division_name"
         @submit="onFormSubmit"
       />
       <SimpleNameForm
@@ -184,6 +237,12 @@
       />
       <HolidayForm
         v-else-if="dialog.entity === 'holidays'"
+        ref="formRef"
+        :model-value="dialog.item"
+        @submit="onFormSubmit"
+      />
+      <EntryTypeForm
+        v-else-if="dialog.entity === 'entry_types'"
         ref="formRef"
         :model-value="dialog.item"
         @submit="onFormSubmit"
@@ -227,9 +286,11 @@ import { ref, computed } from "vue";
 import AdminFormDialog from "@/components/admin/AdminFormDialog.vue";
 import EntityPanel from "@/components/admin/EntityPanel.vue";
 import SimpleNameForm from "@/components/admin/forms/SimpleNameForm.vue";
+import DivisionForm from "@/components/admin/forms/DivisionForm.vue";
 import EmployeeForm from "@/components/admin/forms/EmployeeForm.vue";
 import PayrollInfoForm from "@/components/admin/forms/PayrollInfoForm.vue";
 import HolidayForm from "@/components/admin/forms/HolidayForm.vue";
+import EntryTypeForm from "@/components/admin/forms/EntryTypeForm.vue";
 import ScheduleTemplateForm from "@/components/admin/forms/ScheduleTemplateForm.vue";
 
 import { useGroups } from "@/composables/useGroups.js";
@@ -237,11 +298,15 @@ import { useDivisions } from "@/composables/useDivisions.js";
 import { useLocations } from "@/composables/useLocations.js";
 import { useEmployees } from "@/composables/useEmployees.js";
 import { usePayrollInfos } from "@/composables/usePayrollInfos.js";
+import { useEntryTypes } from "@/composables/useEntryTypes.js";
 import { useHolidays } from "@/composables/useHolidays.js";
 import { useScheduleTemplates } from "@/composables/useScheduleTemplates.js";
+import { isEmployeeActive } from "@/utils/employeeStatus.js";
 
 const activeTab = ref("groups");
 const formRef = ref(null);
+const templateEmployeeFilter = ref(null);
+const showInactive = ref(false);
 
 // ── Data ──────────────────────────────────────────────────
 const {
@@ -258,6 +323,7 @@ const {
   createMutation: createDivision,
   updateMutation: updateDivision,
   deleteMutation: deleteDivision,
+  reorderMutation: reorderDivisions,
 } = useDivisions();
 
 const {
@@ -291,6 +357,14 @@ const {
   updateMutation: updateHoliday,
   deleteMutation: deleteHoliday,
 } = useHolidays();
+
+const {
+  data: entryTypes,
+  isLoading: entryTypesLoading,
+  createMutation: createEntryType,
+  updateMutation: updateEntryType,
+  deleteMutation: deleteEntryType,
+} = useEntryTypes();
 
 const {
   data: templates,
@@ -353,12 +427,39 @@ const MUTATIONS = computed(() => ({
     update: updateHoliday,
     delete: deleteHoliday,
   },
+  entry_types: {
+    create: createEntryType,
+    update: updateEntryType,
+    delete: deleteEntryType,
+  },
   templates: {
     create: createTemplate,
     update: updateTemplate,
     delete: deleteTemplate,
   },
 }));
+
+const inactiveEmployeeIds = computed(
+  () => new Set((employees.value ?? []).filter((e) => !isEmployeeActive(e)).map((e) => e.id)),
+);
+
+const visibleEmployees = computed(() =>
+  (employees.value ?? []).filter((e) => showInactive.value || isEmployeeActive(e)),
+);
+
+const employeeSelectItems = computed(() =>
+  visibleEmployees.value
+    .map((e) => ({ id: e.id, label: `${e.last_name}, ${e.first_name}` }))
+    .sort((a, b) => a.label.localeCompare(b.label)),
+);
+
+const filteredTemplates = computed(() => {
+  const all = (templates.value ?? []).filter(
+    (t) => showInactive.value || !inactiveEmployeeIds.value.has(t.employee?.id),
+  );
+  if (!templateEmployeeFilter.value) return all;
+  return all.filter((t) => t.employee?.id === templateEmployeeFilter.value);
+});
 
 const isSaving = computed(() => {
   const m = MUTATIONS.value[dialog.value.entity];
@@ -416,6 +517,7 @@ function createTitle(entity) {
     employees: "New Employee",
     payroll: "New Payroll Info",
     holidays: "New Holiday",
+    entry_types: "New Entry Type",
     templates: "New Schedule Template",
   };
   return map[entity] || "New";
@@ -429,6 +531,7 @@ function editTitle(entity, item) {
     employees: `Edit Employee: ${item.first_name} ${item.last_name}`,
     payroll: `Edit Payroll: ${item.payroll_year}`,
     holidays: `Edit Holiday: ${item.holiday_name}`,
+    entry_types: `Edit Entry Type: ${item.name}`,
     templates: `Edit Template`,
   };
   return map[entity] || "Edit";
@@ -442,6 +545,7 @@ function deleteLabel(entity, item) {
     employees: `${item.first_name} ${item.last_name}`,
     payroll: `payroll info for ${item.payroll_year}`,
     holidays: item.holiday_name,
+    entry_types: `${item.code} – ${item.name}`,
     templates: `template for ${item.employee?.first_name} ${item.employee?.last_name}`,
   };
   return map[entity] || "this item";
@@ -449,9 +553,15 @@ function deleteLabel(entity, item) {
 
 function employeeCellFormatter(key, item) {
   if (key === "_name") return `${item.last_name}, ${item.first_name}`;
+  if (key === "_status") return isEmployeeActive(item) ? "Active" : "Inactive";
   if (key === "_division") return item.division?.division_name ?? "—";
   if (key === "_group") return item.group?.group_name ?? "—";
   if (key === "_location") return item.location?.location_name ?? "—";
+  if (key === "_birthday") {
+    return item.birth_month
+      ? `${MONTH_NAMES[item.birth_month - 1]} ${item.birth_day}`
+      : "—";
+  }
   return null;
 }
 

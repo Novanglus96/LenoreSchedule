@@ -2,6 +2,7 @@ from ninja import Router
 from planner.api.schemas.calendar_entry import (
     CalendarEntryIn,
     CalendarEntryOut,
+    ConfirmWeekIn,
 )
 from ninja.errors import HttpError
 from typing import List
@@ -21,6 +22,8 @@ from planner.services.calendar_services import (
     get_calendar,
     delete_calendar_entry,
 )
+from planner.services.weekly_schedule_services import confirm_week_schedule
+from staff.models import Employee
 from core.utils.auth import get_user_divisions
 
 api_logger = logging.getLogger("api")
@@ -205,6 +208,42 @@ def list_calendar_entries_by_employee(
         api_logger.error("Employee calendar not retrieved")
         error_logger.error(f"{str(e)}")
         raise HttpError(500, "Employee calendar not retrieved")
+
+
+@calendar_entry_router.post("/confirm_week")
+def confirm_week_endpoint(request, payload: ConfirmWeekIn):
+    """
+    Confirms an employee's schedule for a week: confirms every unconfirmed
+    override and turns each day still on the default (template) schedule into
+    confirmed entries. Holidays and days with no template are left alone.
+
+    Endpoint:
+        - **Path**: `/api/v1/calendar/confirm_week`
+        - **Method**: `POST`
+
+    Args:
+        payload (ConfirmWeekIn): employee_id, week_start, week_end.
+
+    Returns:
+        (dict): {'confirmed': overrides confirmed, 'created': entries created}
+    """
+    if payload.week_end < payload.week_start:
+        raise HttpError(400, "week_end must not be before week_start")
+    try:
+        result = confirm_week_schedule(
+            payload.employee_id, payload.week_start, payload.week_end
+        )
+        api_logger.info(
+            f"Confirmed week for employee {payload.employee_id}: "
+            f"{result['confirmed']} confirmed, {result['created']} created"
+        )
+        return result
+    except Employee.DoesNotExist:
+        raise HttpError(404, f"Employee {payload.employee_id} not found")
+    except Exception as e:
+        api_logger.error("Confirm week failed")
+        error_logger.error(str(e))
+        raise HttpError(500, "Confirm week failed")
 
 
 @calendar_entry_router.delete("/delete_entry/{calendar_entry_id}")

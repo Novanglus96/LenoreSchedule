@@ -46,5 +46,29 @@ export function useCalendarEntries() {
       ),
   });
 
-  return { createMutation, updateMutation, deleteMutation };
+  // Confirms the whole week: unconfirmed overrides plus any days still on the
+  // default schedule.
+  const confirmWeekMutation = useMutation({
+    mutationFn: (payload) => api.post("/calendar/confirm_week", payload),
+    onSuccess: ({ data }) => {
+      queryClient.invalidateQueries({ queryKey: ["weeklySchedule"] });
+      const n = (data?.confirmed ?? 0) + (data?.created ?? 0);
+      mainStore.showSnackbar(
+        n ? "Schedule confirmed for the week" : "Nothing to confirm",
+        "success",
+      );
+    },
+    onError: (e) =>
+      mainStore.showSnackbar(
+        e.response?.data?.detail || "Failed to confirm schedule",
+        "error",
+      ),
+  });
+
+  return {
+    createMutation,
+    updateMutation,
+    deleteMutation,
+    confirmWeekMutation,
+  };
 }

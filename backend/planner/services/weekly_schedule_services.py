@@ -1,4 +1,6 @@
 from datetime import date, timedelta
+from itertools import groupby
+from django.db import transaction
 from django.db.models import Q
 
 from planner.models import CalendarEntry, ScheduleTemplate, Holiday
@@ -6,9 +8,11 @@ from planner.dto import (
     DomainDayEntry,
     DomainEmployeeDay,
     DomainEmployeeWeekSchedule,
+    DomainGroupWeekSchedule,
     DomainDivisionWeekSchedule,
     DomainWeeklySchedule,
 )
+from planner.services.calendar_services import confirm_week_entries
 from planner.services.holiday_services import get_holiday_date_for_year
 from staff.models import Division, Employee
 from staff.mappers import model_to_domain_location
@@ -27,7 +31,10 @@ def _holidays_for_range(week_start: date, week_end: date) -> dict:
             info = get_holiday_date_for_year(holiday.id, year)
             h_date = info["holiday_date"]
             if h_date and week_start <= h_date <= week_end:
-                result.setdefault(h_date, []).append(info["holiday_name"])
+                name = info["holiday_name"]
+                if info.get("observed"):
+                    name += " (observed)"
+                result.setdefault(h_date, []).append(name)
     return result
 
 
@@ -79,9 +86,9 @@ def get_weekly_division_schedule(
 
     # Resolve which divisions to query
     if divisions is None:
-        division_qs = Division.objects.all().order_by("division_name")
+        division_qs = Division.objects.all().order_by("sort_order", "division_name")
     else:
-        division_qs = divisions.order_by("division_name")
+        division_qs = divisions.order_by("sort_order", "division_name")
 
     divisions_out = []
 
@@ -90,7 +97,7 @@ def get_weekly_division_schedule(
             Employee.objects.filter(division=division)
             .filter(Q(start_date__isnull=True) | Q(start_date__lte=week_end))
             .filter(Q(end_date__isnull=True) | Q(end_date__gte=week_start))
-            .order_by("last_name", "first_name")
+            .order_by("group__group_name", "last_name", "first_name")
             .select_related("location", "division", "group")
         )
 
@@ -125,6 +132,18 @@ def get_weekly_division_schedule(
                 dow = current_date.weekday()  # 0=Mon, matches ScheduleTemplate
                 day_entries = []
 
+                template_entries = [
+                    DomainDayEntry(
+                        source="template",
+                        entry_type="SCH",
+                        start_time=t.start_time,
+                        end_time=t.end_time,
+                        location=model_to_domain_location(t.location) if t.location else None,
+                        break_minutes=t.break_minutes,
+                    )
+                    for t in template_by_dow.get(dow, [])
+                ]
+
                 cal_entries = entries_by_date.get(current_date, [])
                 holiday_names = holiday_map.get(current_date, [])
 
@@ -139,6 +158,7 @@ def get_weekly_division_schedule(
                                 end_time=e.end_time,
                                 location=model_to_domain_location(e.location) if e.location else None,
                                 confirmed=e.confirmed,
+                                break_minutes=e.break_minutes,
                                 notes=e.notes,
                                 calendar_entry_id=e.id,
                             )
@@ -153,20 +173,20 @@ def get_weekly_division_schedule(
                                 holiday_name=holiday_name,
                             )
                         )
-                else:
-                    # Fall back to recurring template entries
-                    for t in template_by_dow.get(dow, []):
-                        day_entries.append(
-                            DomainDayEntry(
-                                source="template",
-                                entry_type="scheduled",
-                                start_time=t.start_time,
-                                end_time=t.end_time,
-                                location=model_to_domain_location(t.location) if t.location else None,
-                            )
-                        )
+                elif (employee.start_date is None or employee.start_date <= current_date) and (
+                    employee.end_date is None or employee.end_date >= current_date
+                ):
+                    # Fall back to recurring template entries — only while the
+                    # employee is employed (matches accept_default_week).
+                    day_entries.extend(template_entries)
 
-                days.append(DomainEmployeeDay(date=current_date, entries=day_entries))
+                days.append(
+                    DomainEmployeeDay(
+                        date=current_date,
+                        entries=day_entries,
+                        template_entries=template_entries,
+                    )
+                )
 
             employee_schedules.append(
                 DomainEmployeeWeekSchedule(
@@ -180,11 +200,15 @@ def get_weekly_division_schedule(
             )
 
         if employee_schedules:
+            groups_out = [
+                DomainGroupWeekSchedule(group_name=gname, employees=list(emps))
+                for gname, emps in groupby(employee_schedules, key=lambda e: e.group_name)
+            ]
             divisions_out.append(
                 DomainDivisionWeekSchedule(
                     division_id=division.id,
                     division_name=division.division_name,
-                    employees=employee_schedules,
+                    groups=groups_out,
                 )
             )
 
@@ -197,3 +221,95 @@ def get_weekly_division_schedule(
         current_page=current_page,
         divisions=divisions_out,
     )
+
+
+def accept_default_week(employee_id: int, week_start: date, week_end: date) -> int:
+    """
+    `accept_default_week` turns an employee's template schedule for a week into
+    confirmed calendar overrides.
+
+    For each date in the range that would currently fall back to the template,
+    a confirmed "SCH" CalendarEntry is created per template block (copying
+    times, break and location; a block with no location gets the employee's
+    default location). Dates are skipped when they already have a calendar
+    entry, are holidays, have no template blocks, or fall outside the
+    employee's start/end dates.
+
+    Args:
+        employee_id (int): The employee whose week to accept.
+        week_start (date): First date of the range (inclusive).
+        week_end (date): Last date of the range (inclusive).
+
+    Raises:
+        Employee.DoesNotExist: No such employee.
+
+    Returns:
+        (int): Number of calendar entries created.
+    """
+    employee = Employee.objects.get(id=employee_id)
+
+    template_by_dow: dict = {}
+    for t in ScheduleTemplate.objects.filter(employee=employee).order_by("start_time"):
+        template_by_dow.setdefault(t.day_of_week, []).append(t)
+
+    dates_with_entries = set(
+        CalendarEntry.objects.filter(
+            employee=employee,
+            calendar_date__range=(week_start, week_end),
+        ).values_list("calendar_date", flat=True)
+    )
+    holiday_map = _holidays_for_range(week_start, week_end)
+
+    to_create = []
+    current = week_start
+    while current <= week_end:
+        employed = (employee.start_date is None or employee.start_date <= current) and (
+            employee.end_date is None or employee.end_date >= current
+        )
+        if (
+            employed
+            and current not in dates_with_entries
+            and current not in holiday_map
+        ):
+            for t in template_by_dow.get(current.weekday(), []):
+                to_create.append(
+                    CalendarEntry(
+                        employee=employee,
+                        calendar_date=current,
+                        start_time=t.start_time,
+                        end_time=t.end_time,
+                        break_minutes=t.break_minutes,
+                        location_id=t.location_id or employee.location_id,
+                        entry_type="SCH",
+                        confirmed=True,
+                    )
+                )
+        current += timedelta(days=1)
+
+    CalendarEntry.objects.bulk_create(to_create)
+    return len(to_create)
+
+
+def confirm_week_schedule(employee_id: int, week_start: date, week_end: date) -> dict:
+    """
+    `confirm_week_schedule` confirms an employee's whole week in one step:
+    every unconfirmed override in the range is marked confirmed, and every day
+    still on the default (template) schedule gets confirmed entries via
+    `accept_default_week`. Runs in one transaction.
+
+    Args:
+        employee_id (int): The employee whose week to confirm.
+        week_start (date): First date of the range (inclusive).
+        week_end (date): Last date of the range (inclusive).
+
+    Raises:
+        Employee.DoesNotExist: No such employee.
+
+    Returns:
+        (dict): {"confirmed": overrides confirmed, "created": entries created}
+    """
+    with transaction.atomic():
+        employee = Employee.objects.get(id=employee_id)
+        confirmed = confirm_week_entries(employee.id, week_start, week_end)
+        created = accept_default_week(employee.id, week_start, week_end)
+    return {"confirmed": confirmed, "created": created}
