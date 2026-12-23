@@ -128,11 +128,7 @@ def update_calendar_entry(
         calendar_entry.confirmed = dto.confirmed
 
     calendar_entry.location_id = dto.location_id
-
-    if dto.entry_type is not None:
-        calendar_entry.entry_type = dto.entry_type
-
-    calendar_entry.notes = dto.notes
+    calendar_entry.break_minutes = dto.break_minutes
 
     if dto.entry_type is not None:
         calendar_entry.entry_type = dto.entry_type
@@ -179,6 +175,26 @@ def get_calendar(
         model_to_domain_calendar_entry(g)
         for g in calendar_entries.order_by("calendar_date")
     ]
+
+
+def confirm_week_entries(employee_id: int, week_start: date, week_end: date) -> int:
+    """
+    `confirm_week_entries` bulk-confirms all unconfirmed calendar entries for
+    an employee within a date range.
+
+    Args:
+        employee_id (int): The employee whose entries to confirm.
+        week_start (date): First date of the range (inclusive).
+        week_end (date): Last date of the range (inclusive).
+
+    Returns:
+        (int): Number of entries updated.
+    """
+    return CalendarEntry.objects.filter(
+        employee_id=employee_id,
+        calendar_date__range=(week_start, week_end),
+        confirmed=False,
+    ).update(confirmed=True)
 
 
 def delete_calendar_entry(calendar_entry_id: int) -> str:

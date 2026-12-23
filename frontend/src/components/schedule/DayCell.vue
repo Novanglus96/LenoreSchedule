@@ -1,8 +1,7 @@
 <template>
   <div
     class="day-cell pa-1 d-flex flex-column align-center"
-    :class="{ 'day-cell--clickable': isStaff }"
-    :title="isStaff ? 'Click to add override' : undefined"
+    :class="{ 'day-cell--staff': isStaff }"
     @click="isStaff && emit('click-day')"
   >
     <div v-if="entries.length === 0" class="text-caption text-disabled">—</div>
@@ -13,9 +12,10 @@
         size="x-small"
         :title="chipTitle(entry)"
         :class="{ 'cursor-pointer': isStaff }"
+        style="height: auto; white-space: normal;"
         @click="handleChipClick(entry, $event)"
       >
-        <span class="text-truncate" style="max-width: 110px">
+        <span class="chip-text">
           {{ chipLabel(entry) }}
         </span>
         <v-icon
@@ -28,7 +28,22 @@
       <div v-if="locationLabel(entry)" class="location-label">
         {{ locationLabel(entry) }}
       </div>
+      <div v-if="entry.notes && entry.source === 'calendar'" class="notes-label">
+        {{ entry.notes }}
+      </div>
     </div>
+    <v-btn
+      v-if="isStaff"
+      class="add-btn"
+      icon
+      size="x-small"
+      variant="flat"
+      color="primary"
+      title="Add override"
+      @click.stop="emit('click-day')"
+    >
+      <v-icon size="12">mdi-plus</v-icon>
+    </v-btn>
   </div>
 </template>
 
@@ -64,13 +79,13 @@ function chipVariant(entry) {
 
 function chipLabel(entry) {
   if (entry.source === "holiday") return entry.holiday_name || "Holiday";
-  if (entry.entry_type === "day_off") return "Day Off";
   if (entry.start_time && entry.end_time) {
-    const hours = calcHours(entry.start_time, entry.end_time);
+    const hours = calcHours(entry.start_time, entry.end_time, entry.break_minutes || 0);
     const timeStr = `${fmtTime(entry.start_time)} – ${fmtTime(entry.end_time)}`;
-    return hours ? `${timeStr} (${hours})` : timeStr;
+    const inner = [hours, entry.entry_type].filter(Boolean).join(" ");
+    return inner ? `${timeStr} (${inner})` : timeStr;
   }
-  return entry.entry_type;
+  return entry.entry_type || "—";
 }
 
 function locationLabel(entry) {
@@ -92,11 +107,11 @@ function chipTitle(entry) {
   return parts.join(" · ");
 }
 
-function calcHours(startTime, endTime) {
+function calcHours(startTime, endTime, breakMinutes = 0) {
   if (!startTime || !endTime) return null;
   const [sh, sm] = startTime.split(":").map(Number);
   const [eh, em] = endTime.split(":").map(Number);
-  const totalMinutes = eh * 60 + em - (sh * 60 + sm);
+  const totalMinutes = eh * 60 + em - (sh * 60 + sm) - breakMinutes;
   if (totalMinutes <= 0) return null;
   const h = Math.floor(totalMinutes / 60);
   const m = totalMinutes % 60;
@@ -114,14 +129,24 @@ function fmtTime(t) {
 
 <style scoped>
 .day-cell {
+  position: relative;
   min-width: 90px;
 }
-.day-cell--clickable {
+.day-cell--staff {
   cursor: pointer;
 }
-.day-cell--clickable:hover {
+.day-cell--staff:hover {
   background: rgba(var(--v-theme-primary), 0.04);
   border-radius: 4px;
+}
+.add-btn {
+  opacity: 0;
+  transition: opacity 0.15s;
+  width: 18px !important;
+  height: 18px !important;
+}
+.day-cell--staff:hover .add-btn {
+  opacity: 1;
 }
 .entry-block {
   width: 100%;
@@ -129,10 +154,25 @@ function fmtTime(t) {
   flex-direction: column;
   align-items: center;
 }
+.chip-text {
+  white-space: normal;
+  word-break: break-word;
+  text-align: center;
+  line-height: 1.3;
+}
 .location-label {
   font-size: 10px;
   line-height: 1.3;
   color: rgb(var(--v-theme-primary));
   margin-top: 1px;
+}
+.notes-label {
+  font-size: 10px;
+  line-height: 1.3;
+  color: rgba(var(--v-theme-on-surface), 0.55);
+  margin-top: 1px;
+  font-style: italic;
+  word-break: break-word;
+  white-space: normal;
 }
 </style>

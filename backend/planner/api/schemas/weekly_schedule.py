@@ -11,6 +11,7 @@ class DayEntryOut(Schema):
     end_time: Optional[time] = None
     location: Optional[LocationOut] = None
     confirmed: Optional[bool] = None
+    break_minutes: int = 0
     notes: Optional[str] = None
     holiday_name: Optional[str] = None
     calendar_entry_id: Optional[int] = None
@@ -19,6 +20,7 @@ class DayEntryOut(Schema):
 class EmployeeDayOut(Schema):
     date: date
     entries: List[DayEntryOut]
+    template_entries: List[DayEntryOut] = []
 
 
 class EmployeeWeekScheduleOut(Schema):
@@ -30,10 +32,15 @@ class EmployeeWeekScheduleOut(Schema):
     days: List[EmployeeDayOut]
 
 
+class GroupWeekScheduleOut(Schema):
+    group_name: str
+    employees: List[EmployeeWeekScheduleOut]
+
+
 class DivisionWeekScheduleOut(Schema):
     division_id: int
     division_name: str
-    employees: List[EmployeeWeekScheduleOut]
+    groups: List[GroupWeekScheduleOut]
 
 
 class WeeklyScheduleOut(Schema):
