@@ -2,14 +2,22 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://novanglus96.github.io/LenoreSchedule/dev/</loc>
-         <lastmod>2026-11-06</lastmod>
+         <lastmod>2026-12-23</lastmod>
     </url>
     <url>
          <loc>https://novanglus96.github.io/LenoreSchedule/dev/api/</loc>
-         <lastmod>2026-11-06</lastmod>
+         <lastmod>2026-12-23</lastmod>
     </url>
     <url>
          <loc>https://novanglus96.github.io/LenoreSchedule/dev/models/</loc>
-         <lastmod>2026-11-06</lastmod>
+         <lastmod>2026-12-23</lastmod>
+    </url>
+    <url>
+         <loc>https://novanglus96.github.io/LenoreSchedule/dev/services/</loc>
+         <lastmod>2026-12-23</lastmod>
+    </url>
+    <url>
+         <loc>https://novanglus96.github.io/LenoreSchedule/dev/utils/</loc>
+         <lastmod>2026-12-23</lastmod>
     </url>
 </urlset>
