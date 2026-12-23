@@ -1,3 +1,11 @@
+# [0.1.0-beta.22](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/compare/v0.1.0-beta.21...v0.1.0-beta.22) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** drop unused vite-plugin-html (domutils CVE-2026-145164/145165) ([5749ff3](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/5749ff33de6d6a41725a7e62f032c91ba6e029ad))
+* **security:** bump Django to 5.2.20 ([a3a6381](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/a3a6381b56274f2028243861ee3e960573306790))
+
 # [0.1.0-beta.21](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/compare/v0.1.0-beta.20...v0.1.0-beta.21) (2026-11-24)
 
 
