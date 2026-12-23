@@ -1,3 +1,44 @@
+# [0.1.0-alpha.40](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/compare/v0.1.0-alpha.39...v0.1.0-alpha.40) (2026-12-23)
+
+
+### Bug Fixes
+
+* apply pending Debian security updates in the image build ([406c2d0](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/406c2d037276b89ab8321c465e70a3b4591e8b9f))
+* clear fixable HIGH/CRITICAL vulnerabilities in the shipped image ([4beb1e6](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/4beb1e63218e9aa77fa61bd16a03d06b07df085c))
+* correct pay period number and add week suffix in PDF filename ([#57](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/57)) ([37d51b7](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/37d51b770539687f06851224d390b245832f18c3))
+* correct site title, show entry type code, and prevent content truncation ([#62](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/62)) ([f35a9d7](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/f35a9d72468aebf60bf2eebb4cc20a733be3a6e8))
+* declare 200/401 response schemas on login endpoint ([b695b63](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/b695b6398d5fd8d3b1e14f55619bc3f57f577197))
+* **deps:** drop unused vite-plugin-html (domutils CVE-2026-145164/145165) ([5749ff3](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/5749ff33de6d6a41725a7e62f032c91ba6e029ad))
+* display entry type code inside hours parentheses as (7h SCH) ([#63](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/63)) ([39691fa](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/39691faef5b75de3b03e155628c04b96313b3665))
+* entry type create failing from the admin GUI ([d5b6e52](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/d5b6e52e07e31e396e2b6788d3afb4dba1440753))
+* italicize unconfirmed override cells in PDF instead of c/u markers ([#68](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/68)) ([e775d0d](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/e775d0d90dee5e4546a51054d193f12db062da47))
+* open Django Admin link in same window instead of new tab ([#58](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/58)) ([dc83460](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/dc834601356cc2d52469b39071170b3f0258275f))
+* refresh weekly schedule after division, group, location, holiday or payroll edits ([ed9a352](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/ed9a35254b56155cb9d39d85abf669a1757517a1))
+* remove redundant group label and correct pay period number ([#56](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/56)) ([9d466f0](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/9d466f08ec1033ae639bdeb7f69f5a896d9443c8))
+* **security:** bump Django to 5.2.20 ([a3a6381](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/a3a6381b56274f2028243861ee3e960573306790))
+* show non-default location in PDF cells for calendar overrides ([#67](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/67)) ([a29285b](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/a29285b9604bdd4575f7140ef85c4232af71ca95))
+* use 'c'/'u' confirmation indicators in PDF instead of symbols ([#66](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/66)) ([9532cca](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/9532ccaea0a716d0f593e146195f887581700bd3))
+
+
+### Features
+
+* accept an employee's default schedule for the week ([9b9bbc1](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/9b9bbc1d0c8e1055b0a5527799aefacde285a732))
+* add break time to schedule templates and overrides ([#60](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/60)) ([0f4019f](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/0f4019f22ec50f090fb301ce7f83bb30133608b2))
+* allow multiple overrides per day via hover add button ([#59](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/59)) ([b12a49a](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/b12a49a70dfb33e50757a9f6fa2ed51f1fab5924))
+* append (observed) to observed holidays and add employee filter for schedule templates ([#54](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/54)) ([7e3a755](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/7e3a7551612622ab8bfa9b4cf633de8348eea0b2))
+* default new overrides to the employee's template and location ([1cf106b](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/1cf106beaf6a6535c037fbde823eaed2fb7fb5d5))
+* drag and drop to reorder divisions ([9007b54](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/9007b54628d357ef51a1afc787e0739c996de95a))
+* editable entry types with codes, notes on schedule and PDF ([#61](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/61)) ([b541c20](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/b541c208794582ca9c42dcabe3bbf0eb1462824f))
+* group employees by group within each division on schedule and PDF ([#55](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/55)) ([2b88d49](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/2b88d49d87b867439b0746f8369e889b70ad1986))
+* hide ex-employees (past end date) from admin lists and dropdowns ([f43869e](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/f43869e88f7d48ce6f32970390e651d6e3439a4c))
+* manual division sort order ([59b52a5](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/59b52a58d50792eda84e24648fec7010d20bea64))
+* PDF page per division with bolder division/group headers ([c158d07](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/c158d0745187b5960b92cb811f32101cab2c50d7))
+* promote alpha to beta for live beta testing ([dec6237](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/dec623748efb5aa16d5c2eb94080370d58086ce3))
+* remove duplicate entry code label and add confirm-all-overrides button per employee ([#64](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/issues/64)) ([e91d8b8](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/e91d8b8b44dc3e39493551d666eba8623a1eaf4c))
+* single "confirm schedule for the week" action ([c6bfcec](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/c6bfcecb711ccfdaea3aa02180214084b9836ec8))
+* sticky day/date header on the weekly schedule ([81b7d3a](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/81b7d3a4cd0d3b2fa19711c1664d951377246df7))
+* working dashboard widgets and employee birthdays ([33c8639](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/commit/33c8639b6328956adf074d7a5e6d6bd951419edc))
+
 # [0.1.0-beta.21](https://forge.lan.danielleandjohn.love/lenore/LenoreSchedule/compare/v0.1.0-beta.20...v0.1.0-beta.21) (2026-11-24)
 
 
